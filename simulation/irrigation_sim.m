@@ -23,45 +23,8 @@ clearvars -except SHOW_FIGS
 here   = fileparts(mfilename('fullpath'));
 outDir = fullfile(here, 'results');
 if ~exist(outDir, 'dir'), mkdir(outDir); end
-rng(3);
-
-%% 1. Pot and soil (assumed)
-pot.area   = 0.05;          % soil surface [m^2] (~25 cm pot)
-pot.depth  = 200;           % root-zone depth [mm]
-soil.fc    = 0.34;          % field capacity (vol. fraction): above this it drains
-soil.wp    = 0.12;          % wilting point
-soil.stress= 0.18;          % below this the plant is water-stressed
-soil.kdrain= 0.08;          % drainage rate above field capacity [1/h]
-Kc         = 1.0;           % crop coefficient
-
-%% 2. Hardware (assumed)
-valve.flow   = 0.25;        % drip flow through solenoid valve [L/min]
-adc.dry      = 870;         % ADC reading in dry soil (resistive probe)
-adc.wet      = 330;         % ADC reading at saturation
-adc.noise    = 6;           % ADC noise [counts]
-ctrl.on_pct  = 25;          % open valve below this moisture [%]
-ctrl.off_pct = 31;          % close valve above this moisture [%]
-ctrl.T_idle  = 10;          % sensor read interval when idle [min]
-ctrl.T_water = 1;           % read interval while watering [min]
-timer.hour   = 7;           % timer baseline: water at 07:00 every day ...
-timer.litres = 0.30;        % ... this much water
-bat.Ah = 2.0;  bat.V = 11.1;  % 3S Li-ion pack
-I_idle = 0.055;  I_valve = 0.45;   % Arduino+sensors, and relay+valve current [A]
-I_sleep_uno  = 0.030;  % Uno asleep: the MCU sleeps, but the USB chip, regulator and LED still draw [A]
-I_sleep_bare = 0.0005; % bare ATmega328P / Pro Mini asleep, probe powered only while reading [A]
-
-%% 3. Weather: 7 days, 1-minute steps, hot spell on days 3-5
-dt  = 1/60;                          % [h]
-t   = (0:dt:7*24)';  N = numel(t);
-day = floor(t/24);   hr = mod(t, 24);
-Tmax = 31 + 7*(day >= 2 & day <= 4);
-T   = Tmax - 9 + 9*max(0, sin(pi*(hr - 6)/14)) + 0.3*randn(N,1);   % air temp [C]
-RH  = min(95, max(20, 75 - 1.6*(T - 22) + 2*randn(N,1)));         % humidity [%]
-sun = max(0, sin(pi*(hr - 6)/13));                                 % daylight factor
-% Evapotranspiration [mm/h]: driven by vapour-pressure deficit and sunlight
-es  = 0.6108*exp(17.27*T./(T + 237.3));          % saturation vapour pressure [kPa]
-VPD = es .* (1 - RH/100);
-ET  = Kc * (0.05 + 0.20*sun) .* VPD;              % ~3-8 mm/day
+%% 1-3. Pot, soil, hardware and weather (shared with the Simulink model)
+irrigation_params;
 
 %% 4. Simulate both strategies
 [sm, valveOn, readings] = run_case('sensor', t, dt, ET, pot, soil, valve, adc, ctrl, timer);
@@ -79,7 +42,7 @@ fprintf('                       Sensor control   Daily timer\n');
 fprintf('Water used (L)        : %8.1f        %8.1f\n', water_s, water_t);
 fprintf('Hours water-stressed  : %8.1f        %8.1f\n', stress_s, stress_t);
 fprintf('Hours waterlogged     : %8.1f        %8.1f\n', over_s, over_t);
-fprintf('Valve openings        : %8d\n', sum(diff([0; valveOn]) == 1));
+fprintf('Valve openings        : %8d\n', sum(diff([0; valveOn > 0]) == 1));
 fprintf('Battery: %.2f Ah used per week -> about %.1f days on a %.1f Ah pack\n', Ah_week, days_bat, bat.Ah);
 valveAh = I_valve*sum(valveOn)*dt;
 Ah_u = I_sleep_uno*7*24 + valveAh;   Ah_b = I_sleep_bare*7*24 + valveAh;
@@ -116,17 +79,17 @@ exportgraphics(f2, fullfile(outDir, 'irrigation_adc_zoom.png'), 'Resolution', 15
 
 %% ---------------------------------------------------------------------
 function [sm, valveOn, readings] = run_case(mode, t, dt, ET, pot, soil, valve, adc, ctrl, timer)
-    N = numel(t);  sm = zeros(N,1);  valveOn = false(N,1);  readings = nan(N,1);
-    sm(1) = 0.30;  on = false;  next_read = 0;  timer_left = 0;
+    N = numel(t);  sm = zeros(N,1);  valveOn = zeros(N,1);  readings = nan(N,1);
+    sm(1) = soil.sm0;  on = false;  next_read = 0;  timer_left = 0;
     mm_per_min = valve.flow / pot.area;              % 1 L over 1 m^2 = 1 mm
     for k = 1:N-1
         tmin = round(t(k)*60);
         if strcmp(mode, 'sensor')
             if tmin >= next_read
-                raw = adc.dry - (adc.dry - adc.wet) * sm(k)/0.45 + adc.noise*randn;
+                raw = adc.dry - (adc.dry - adc.wet) * sm(k)/soil.sat + adc.noise*randn;
                 raw = round(min(max(raw, 0), 1023));
                 readings(k) = raw;
-                pct = 100 * 0.45 * (adc.dry - raw)/(adc.dry - adc.wet);   % calibration
+                pct = 100 * soil.sat * (adc.dry - raw)/(adc.dry - adc.wet);   % calibration
                 if ~on && pct < ctrl.on_pct,  on = true;  end
                 if  on && pct > ctrl.off_pct, on = false; end
                 if on, next_read = tmin + ctrl.T_water; else, next_read = tmin + ctrl.T_idle; end
@@ -135,7 +98,8 @@ function [sm, valveOn, readings] = run_case(mode, t, dt, ET, pot, soil, valve, a
             if abs(mod(t(k), 24) - timer.hour) < dt/2
                 timer_left = timer.litres / valve.flow;   % minutes
             end
-            on = timer_left > 0;  timer_left = max(0, timer_left - 1);
+            on = min(1, timer_left);            % last minute only partly open,
+            timer_left = timer_left - on;       % so the dose is exactly timer.litres
         end
         valveOn(k) = on;
         in_mm  = on * mm_per_min * dt*60;
