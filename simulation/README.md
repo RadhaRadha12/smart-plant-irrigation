@@ -13,6 +13,28 @@
 
 Pot, soil, valve and battery values are typical assumptions. They are set at the top of the script.
 
+## Hardware → simulation parameters
+
+There is no schematic for this project, so the table maps the parts used in the build (see the main README) to the simulation.
+
+| Part | Simulation parameter | Source |
+|---|---|---|
+| Arduino Uno | 10-bit ADC; ~55 mA when awake, ~30 mA asleep (`I_idle`, `I_sleep_uno`) | assumed (board, sensors and relay module at idle) |
+| Soil-moisture probe + comparator module | analog reading 870 (dry) to 330 (wet), ±6 counts noise (`adc.*`) | assumed linear |
+| DHT11 | temperature and humidity driving evaporation (`T`, `RH`) | weather profile assumed |
+| Relay module + solenoid valve | 0.25 L/min drip flow, 0.45 A while open (`valve.flow`, `I_valve`) | assumed |
+| Li-ion battery pack | 3S, 11.1 V, 2 Ah (`bat.*`) | assumed |
+| Thresholds | on below 25 %, off above 31 % (`ctrl.*`) | chosen for the sim |
+
+## Design changes suggested by the simulation
+
+These are recommendations from the simulation, not tested on the build.
+
+1. **Use two thresholds (hysteresis)**, as the sim does, so the relay doesn't chatter around a single set point.
+2. **Swap the Uno for a bare ATmega328P or Pro Mini that sleeps between readings.** Battery life goes from about 1.5 days to about 3 months. An Uno board barely gains from sleep mode.
+3. **Power the moisture probe from a digital pin only while reading**, or use a capacitive probe, so it doesn't corrode.
+4. **With a gravity-fed tank, use a zero-pressure (direct-acting) solenoid valve.** Common pilot-operated valves need water pressure to open.
+
 ## Run it
 
 ```matlab
