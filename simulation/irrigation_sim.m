@@ -47,7 +47,8 @@ timer.hour   = 7;           % timer baseline: water at 07:00 every day ...
 timer.litres = 0.30;        % ... this much water
 bat.Ah = 2.0;  bat.V = 11.1;  % 3S Li-ion pack
 I_idle = 0.055;  I_valve = 0.45;   % Arduino+sensors, and relay+valve current [A]
-I_sleep = 0.006;                    % average if the Uno sleeps between readings [A]
+I_sleep_uno  = 0.030;  % Uno asleep: the MCU sleeps, but the USB chip, regulator and LED still draw [A]
+I_sleep_bare = 0.0005; % bare ATmega328P / Pro Mini asleep, probe powered only while reading [A]
 
 %% 3. Weather: 7 days, 1-minute steps, hot spell on days 3-5
 dt  = 1/60;                          % [h]
@@ -80,8 +81,10 @@ fprintf('Hours water-stressed  : %8.1f        %8.1f\n', stress_s, stress_t);
 fprintf('Hours waterlogged     : %8.1f        %8.1f\n', over_s, over_t);
 fprintf('Valve openings        : %8d\n', sum(diff([0; valveOn]) == 1));
 fprintf('Battery: %.2f Ah used per week -> about %.1f days on a %.1f Ah pack\n', Ah_week, days_bat, bat.Ah);
-Ah_sleep = I_sleep*7*24 + I_valve*sum(valveOn)*dt;
-fprintf('With sleep between readings: %.2f Ah per week -> about %.0f days\n', Ah_sleep, bat.Ah/(Ah_sleep/7));
+valveAh = I_valve*sum(valveOn)*dt;
+Ah_u = I_sleep_uno*7*24 + valveAh;   Ah_b = I_sleep_bare*7*24 + valveAh;
+fprintf('Uno sleeping between readings      : about %.1f days\n', bat.Ah/(Ah_u/7));
+fprintf('Bare ATmega/Pro Mini, sleeping     : about %.0f days\n', bat.Ah/(Ah_b/7));
 
 %% 5. Plots
 vis = 'on'; if ~SHOW_FIGS, vis = 'off'; end

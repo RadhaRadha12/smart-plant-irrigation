@@ -25,7 +25,7 @@ An Arduino-based irrigation controller that waters a plant only when the soil ne
 
 ## Simulation (added December 2026)
 
-A MATLAB simulation was added later, in December 2026, and is not part of the original project files. It models a week of soil drying (driven by temperature and humidity, with a hot spell), the soil probe on the Arduino ADC, and the valve logic. Sensor control used **2.0 L** of water against 3.5 L for a daily timer, without the soil drying out or getting waterlogged. It also shows the Li-ion pack lasts only ~1.5 days with the Uno always awake, and ~13 days if it sleeps between readings.
+A MATLAB simulation was added later, in December 2026, and is not part of the original project files. It models a week of soil drying (driven by temperature and humidity, with a hot spell), the soil probe on the Arduino ADC, and the valve logic. Sensor control used **2.0 L** of water against 3.5 L for a daily timer, without the soil drying out or getting waterlogged. It also shows the Li-ion pack lasts only ~1.5 days with the Uno always on. Sleep mode barely helps on an Uno board (~2.7 days), while a bare ATmega328P that sleeps would last about 3 months.
 
 ![Irrigation simulation](simulation/results/irrigation_week.png)
 

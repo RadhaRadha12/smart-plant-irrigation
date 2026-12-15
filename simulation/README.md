@@ -31,8 +31,22 @@ Plain MATLAB, no toolboxes needed. Tested on MATLAB R2025b. Plots are saved to `
 
 The sensor-controlled valve opened only 3 times and used about 40 % less water, and still kept the soil in the healthy range through the hot spell. The timer keeps the soil wetter than it can hold, so the extra water drains away.
 
-**Battery:** with the Uno running all the time, the 2 Ah pack lasts only about **1.5 days**, because the board itself draws ~55 mA. Putting the Uno to sleep between readings (~6 mA average) would stretch this to about **13 days**.
+**Battery:** with the Uno running all the time, the 2 Ah pack lasts only about **1.5 days**, because the board itself draws ~55 mA. Putting the Uno to sleep only helps a little (about **2.7 days**), because its USB chip, regulator and power LED keep drawing ~30 mA. A bare ATmega328P or Pro Mini that sleeps, with the probe powered only while reading, would last about **3 months**.
 
 ![Week](results/irrigation_week.png)
 
 ![ADC zoom](results/irrigation_adc_zoom.png)
+
+## Model and equations
+
+- **Soil water balance:** `Δθ = (irrigation − ET·Ks − drainage)/root-zone depth`, with all water amounts in mm (1 L on 1 m² = 1 mm). Drainage removes water above field capacity at 8 %/h.
+- **Evapotranspiration:** `ET = Kc·(0.05 + 0.20·daylight)·VPD` mm/h, where `VPD = es(T)·(1 − RH/100)` and `es(T) = 0.6108·exp(17.27·T/(T + 237.3))` kPa (Tetens equation). It's a simplified, empirical stand-in for the FAO-56 Penman–Monteith method, scaled to give 4–8 mm/day.
+- **Plant stress:** ET is cut linearly between the stress point (18 %) and the wilting point (12 %), as plants close their stomata when the soil is dry.
+- **Probe:** reading falls linearly from 870 (dry) to 330 (saturated) with ±6 counts of noise. The Arduino converts it back to moisture with the inverse of that line.
+- **Controller:** hysteresis between 25 % and 31 %.
+
+## Limitations
+
+- Real resistive probes are not linear and corrode if kept powered. Power them from a digital pin only while reading, or use a capacitive probe.
+- Most cheap 12 V solenoid valves are pilot-operated and need some water pressure (often ~0.02 MPa or more) to open. Fed from a small gravity tank, the system needs a zero-pressure (direct-acting) valve or a small pump.
+- No rain, and the pot's water-holding values are typical, not measured.
