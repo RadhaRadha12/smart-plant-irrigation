@@ -22,3 +22,11 @@ An Arduino-based irrigation controller that waters a plant only when the soil ne
 1. The Arduino reads soil moisture and temperature at a fixed interval.
 2. When the soil is drier than the set threshold, it turns the relay on and the valve opens.
 3. When the soil is wet enough again, the valve closes. This saves water compared with watering on a timer.
+
+## Simulation (added December 2026)
+
+A MATLAB simulation was added later, in December 2026, and is not part of the original project files. It models a week of soil drying (driven by temperature and humidity, with a hot spell), the soil probe on the Arduino ADC, and the valve logic. Sensor control used **2.0 L** of water against 3.5 L for a daily timer, without the soil drying out or getting waterlogged. It also shows the Li-ion pack lasts only ~1.5 days with the Uno always awake, and ~13 days if it sleeps between readings.
+
+![Irrigation simulation](simulation/results/irrigation_week.png)
+
+Details, results and how to run it: [`simulation/`](simulation/README.md)
