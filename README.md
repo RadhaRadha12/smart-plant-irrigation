@@ -21,7 +21,7 @@ An Arduino-based irrigation controller that waters a plant only when the soil ne
 
 1. The Arduino reads soil moisture and temperature at a fixed interval.
 2. When the soil is drier than the set threshold, it turns the relay on and the valve opens.
-3. When the soil is wet enough again, the valve closes. This saves water compared with watering on a timer.
+3. When the soil is wet enough again, the valve closes. Unlike a fixed timer, it waters only when the soil needs it, so it adapts when the weather changes.
 
 ## Simulation (added December 2026)
 
